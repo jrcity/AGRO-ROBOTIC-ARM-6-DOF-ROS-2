@@ -1,0 +1,9 @@
+<library path="arm_hardware">
+  <class name="arm_hardware/ArmUdpHardwareInterface"
+         type="arm_hardware::ArmUdpHardwareInterface"
+         base_class_type="hardware_interface::SystemInterface">
+    <description>
+      ros2_control SystemInterface communicating with ESP32-S3-CAM over binary UDP.
+    </description>
+  </class>
+</library>

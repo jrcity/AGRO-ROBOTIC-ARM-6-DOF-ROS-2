@@ -1,0 +1,7 @@
+initial_positions:
+  joint1_base: 0.0
+  joint2_shoulder: 0.0
+  joint3_elbow: 0.0
+  joint4_wrist_pitch: 0.0
+  joint5_wrist_roll: 0.0
+  joint6_gripper: 0.0

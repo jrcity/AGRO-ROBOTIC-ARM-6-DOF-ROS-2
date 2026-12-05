@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="agricultural_arm_6dof">
+
+  <!-- ==================== Hardware Selection Arguments ==================== -->
+  <xacro:arg name="use_mock_hardware" default="true"/>
+  <xacro:arg name="use_gazebo"        default="false"/>
+  <xacro:arg name="hardware_plugin"   default="arm_hardware/ArmUdpHardwareInterface"/>
+  <xacro:arg name="robot_ip"          default="192.168.4.1"/>
+  <xacro:arg name="robot_port"        default="8888"/>
+
+  <!-- Include Core Geometry, Links and Joints -->
+  <xacro:include filename="$(find arm_description)/urdf/arm_core.xacro"/>
+
+  <!-- Include ros2_control Hardware Interface Mapping -->
+  <xacro:include filename="$(find arm_description)/urdf/arm_ros2_control.xacro"/>
+
+  <!-- Instantiate ros2_control tag -->
+  <xacro:arm_ros2_control
+    use_mock_hardware="$(arg use_mock_hardware)"
+    use_gazebo="$(arg use_gazebo)"
+    hardware_plugin="$(arg hardware_plugin)"
+    robot_ip="$(arg robot_ip)"
+    robot_port="$(arg robot_port)"/>
+
+</robot>

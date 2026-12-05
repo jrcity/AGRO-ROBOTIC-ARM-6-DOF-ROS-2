@@ -1,0 +1,116 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:macro name="arm_ros2_control" params="
+    use_mock_hardware:=true
+    use_gazebo:=false
+    hardware_plugin:='arm_hardware/ArmUdpHardwareInterface'
+    robot_ip:='192.168.4.1'
+    robot_port:=8888">
+
+    <ros2_control name="ArmSystem" type="system">
+      <hardware>
+        <xacro:if value="${use_mock_hardware}">
+          <plugin>mock_components/GenericSystem</plugin>
+          <param name="calculate_dynamics">true</param>
+          <param name="mock_sensor_commands">false</param>
+        </xacro:if>
+        <xacro:if value="${use_gazebo and not use_mock_hardware}">
+          <plugin>gz_ros2_control/GazeboSimSystem</plugin>
+        </xacro:if>
+        <xacro:if value="${not use_mock_hardware and not use_gazebo}">
+          <!-- Custom PC-side UDP hardware interface talking to ESP32-S3-CAM -->
+          <plugin>${hardware_plugin}</plugin>
+          <param name="robot_ip">${robot_ip}</param>
+          <param name="robot_port">${robot_port}</param>
+          <param name="local_port">8889</param>
+          <param name="watchdog_timeout_ms">300</param>
+        </xacro:if>
+      </hardware>
+
+      <!-- Joint 1: Base -->
+      <joint name="joint1_base">
+        <command_interface name="position">
+          <param name="min">${j1_lower}</param>
+          <param name="max">${j1_upper}</param>
+        </command_interface>
+        <state_interface name="position">
+          <param name="initial_value">0.0</param>
+        </state_interface>
+        <state_interface name="velocity"/>
+      </joint>
+
+      <!-- Joint 2: Shoulder -->
+      <joint name="joint2_shoulder">
+        <command_interface name="position">
+          <param name="min">${j2_lower}</param>
+          <param name="max">${j2_upper}</param>
+        </command_interface>
+        <state_interface name="position">
+          <param name="initial_value">0.0</param>
+        </state_interface>
+        <state_interface name="velocity"/>
+      </joint>
+
+      <!-- Joint 3: Elbow -->
+      <joint name="joint3_elbow">
+        <command_interface name="position">
+          <param name="min">${j3_lower}</param>
+          <param name="max">${j3_upper}</param>
+        </command_interface>
+        <state_interface name="position">
+          <param name="initial_value">0.0</param>
+        </state_interface>
+        <state_interface name="velocity"/>
+      </joint>
+
+      <!-- Joint 4: Wrist Pitch -->
+      <joint name="joint4_wrist_pitch">
+        <command_interface name="position">
+          <param name="min">${j4_lower}</param>
+          <param name="max">${j4_upper}</param>
+        </command_interface>
+        <state_interface name="position">
+          <param name="initial_value">0.0</param>
+        </state_interface>
+        <state_interface name="velocity"/>
+      </joint>
+
+      <!-- Joint 5: Wrist Roll -->
+      <joint name="joint5_wrist_roll">
+        <command_interface name="position">
+          <param name="min">${j5_lower}</param>
+          <param name="max">${j5_upper}</param>
+        </command_interface>
+        <state_interface name="position">
+          <param name="initial_value">0.0</param>
+        </state_interface>
+        <state_interface name="velocity"/>
+      </joint>
+
+      <!-- Joint 6: Gripper (Finger Actuator) -->
+      <joint name="joint6_gripper">
+        <command_interface name="position">
+          <param name="min">${grip_lower}</param>
+          <param name="max">${grip_upper}</param>
+        </command_interface>
+        <state_interface name="position">
+          <param name="initial_value">0.0</param>
+        </state_interface>
+        <state_interface name="velocity"/>
+      </joint>
+
+    </ros2_control>
+
+    <!-- Gazebo Sim Bridge plugin (loaded only if use_gazebo is true) -->
+    <xacro:if value="${use_gazebo}">
+      <gazebo>
+        <plugin filename="libgz_ros2_control-system.so" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+          <parameters>$(find arm_description)/config/ros2_controllers.yaml</parameters>
+        </plugin>
+      </gazebo>
+    </xacro:if>
+
+  </xacro:macro>
+
+</robot>

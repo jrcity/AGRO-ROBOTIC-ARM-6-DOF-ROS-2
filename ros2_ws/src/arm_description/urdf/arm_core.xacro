@@ -1,0 +1,475 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:include filename="common_macros.xacro"/>
+
+  <!-- ============================================================================== -->
+  <!--           GEOMETRIC, MASS & LIMIT PARAMETERS (MATCHING ALUMINUM ARM KIT)       -->
+  <!-- ============================================================================== -->
+  <!-- Base Plate & Turret -->
+  <xacro:property name="base_plate_length"  value="0.220"/> <!-- [m] Long mounting base (electronics deck) -->
+  <xacro:property name="base_plate_width"   value="0.120"/> <!-- [m] Width of base plate -->
+  <xacro:property name="base_plate_thick"   value="0.004"/> <!-- [m] 4mm anodized aluminum / acrylic plate -->
+  <xacro:property name="base_standoff_h"    value="0.040"/> <!-- [m] Height of brass standoffs -->
+  <xacro:property name="turntable_radius"   value="0.048"/> <!-- [m] Turntable rotating bearing radius -->
+  <xacro:property name="base_mass"          value="0.450"/> <!-- [kg] Base plate, standoffs & yaw servo -->
+
+  <!-- Waist / Turret Assembly -->
+  <xacro:property name="link1_mass"         value="0.220"/> <!-- [kg] Turret disc, U-bracket & shoulder servo -->
+  <xacro:property name="shoulder_offset_z"  value="0.038"/> <!-- [m] Distance from turntable surface to shoulder pivot -->
+
+  <!-- Link 2: Upper Arm (Dual-Strut Aluminum Link) -->
+  <xacro:property name="link2_length"       value="0.105"/> <!-- [m] Center-to-center: Shoulder -> Elbow -->
+  <xacro:property name="link2_mass"         value="0.280"/> <!-- [kg] Dual-rail aluminum struts & elbow servo -->
+  <xacro:property name="link2_beam_w"       value="0.032"/> <!-- [m] Width of bracket strut -->
+  <xacro:property name="link2_beam_t"       value="0.003"/> <!-- [m] Aluminum plate thickness -->
+
+  <!-- Link 3: Forearm (Bracket with Standoff Spacers) -->
+  <xacro:property name="link3_length"       value="0.095"/> <!-- [m] Center-to-center: Elbow -> Wrist Pitch -->
+  <xacro:property name="link3_mass"         value="0.200"/> <!-- [kg] Forearm link, spacer rod & wrist pitch servo -->
+
+  <!-- Link 4: Wrist Pitch Bracket -->
+  <xacro:property name="link4_length"       value="0.045"/> <!-- [m] Center-to-center: Wrist Pitch -> Wrist Roll -->
+  <xacro:property name="link4_mass"         value="0.110"/> <!-- [kg] Wrist U-bracket & wrist roll servo -->
+
+  <!-- Link 5: Gripper Assembly & Actuator -->
+  <xacro:property name="link5_length"       value="0.042"/> <!-- [m] Distance from roll bearing to claw hinge -->
+  <xacro:property name="gripper_base_mass"  value="0.140"/> <!-- [kg] Gripper body, spur gears & claw servo -->
+  <xacro:property name="finger_mass"        value="0.020"/> <!-- [kg] Single curved jaw mass -->
+
+  <!-- ============================================================================== -->
+  <!--                            JOINT LIMIT SPECIFICATIONS                          -->
+  <!-- ============================================================================== -->
+  <xacro:property name="vel_limit_arm"      value="3.1415"/> <!-- [rad/s] Arm velocity cap (180 deg/s) -->
+  <xacro:property name="vel_limit_grip"     value="2.0944"/> <!-- [rad/s] Gripper actuation velocity -->
+  <xacro:property name="torque_limit_large" value="2.5"/>    <!-- [N*m] High-torque servos (Base, Shoulder, Elbow) -->
+  <xacro:property name="torque_limit_small" value="1.2"/>    <!-- [N*m] Standard servos (Wrist Pitch, Roll, Gripper) -->
+
+  <!-- Angle limits (radians) -->
+  <xacro:property name="j1_lower" value="-2.7925"/> <xacro:property name="j1_upper" value="2.7925"/> <!-- ±160° Yaw -->
+  <xacro:property name="j2_lower" value="-1.5708"/> <xacro:property name="j2_upper" value="1.5708"/> <!-- ±90° Shoulder -->
+  <xacro:property name="j3_lower" value="-2.0944"/> <xacro:property name="j3_upper" value="1.5708"/> <!-- -120° to +90° Elbow -->
+  <xacro:property name="j4_lower" value="-1.7453"/> <xacro:property name="j4_upper" value="1.7453"/> <!-- ±100° Wrist Pitch -->
+  <xacro:property name="j5_lower" value="-2.6179"/> <xacro:property name="j5_upper" value="2.6179"/> <!-- ±150° Wrist Roll -->
+  <xacro:property name="grip_lower" value="0.0"/>   <xacro:property name="grip_upper" value="0.7854"/> <!-- Open (0°) to Clamped (45°) -->
+
+  <!-- ============================================================================== -->
+  <!--                           KINEMATIC TREE LINKS & VISUALS                       -->
+  <!-- ============================================================================== -->
+
+  <!-- World / Tabletop Origin -->
+  <link name="world"/>
+
+  <joint name="world_to_base" type="fixed">
+    <parent link="world"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 0.008" rpy="0 0 0"/> <!-- Offset for suction cup feet -->
+  </joint>
+
+  <!-- Base Link: Extended Mounting Plate with Suction Cups and Brass Standoffs -->
+  <link name="base_link">
+    <!-- Main Black Mounting Baseplate (elongated rear deck for battery/electronics) -->
+    <visual>
+      <origin xyz="-0.045 0 ${base_plate_thick / 2.0}" rpy="0 0 0"/>
+      <geometry>
+        <box size="${base_plate_length} ${base_plate_width} ${base_plate_thick}"/>
+      </geometry>
+      <material name="anodized_black"/>
+    </visual>
+    <collision>
+      <origin xyz="-0.045 0 ${base_plate_thick / 2.0}" rpy="0 0 0"/>
+      <geometry>
+        <box size="${base_plate_length} ${base_plate_width} ${base_plate_thick}"/>
+      </geometry>
+    </collision>
+
+    <!-- 4 Silicone Suction Feet Under Base -->
+    <xacro:suction_cup_visual x="0.040"  y="0.045"  z="-0.004"/>
+    <xacro:suction_cup_visual x="0.040"  y="-0.045" z="-0.004"/>
+    <xacro:suction_cup_visual x="-0.130" y="0.045"  z="-0.004"/>
+    <xacro:suction_cup_visual x="-0.130" y="-0.045" z="-0.004"/>
+
+    <!-- 4 Brass Hexagonal Standoffs supporting turntable deck -->
+    <xacro:standoff_visual x="0.025"  y="0.025"  z="${base_standoff_h / 2.0}" height="${base_standoff_h}"/>
+    <xacro:standoff_visual x="0.025"  y="-0.025" z="${base_standoff_h / 2.0}" height="${base_standoff_h}"/>
+    <xacro:standoff_visual x="-0.025" y="0.025"  z="${base_standoff_h / 2.0}" height="${base_standoff_h}"/>
+    <xacro:standoff_visual x="-0.025" y="-0.025" z="${base_standoff_h / 2.0}" height="${base_standoff_h}"/>
+
+    <!-- Base Yaw Servo (Servo 1) housed between the standoffs -->
+    <xacro:standard_servo_visual color="matte_black" band_color="servo_red">
+      <origin xyz="0 0 ${base_standoff_h / 2.0}" rpy="0 0 0"/>
+    </xacro:standard_servo_visual>
+
+    <!-- Fixed Lower Turntable Ring Plate -->
+    <visual>
+      <origin xyz="0 0 ${base_standoff_h}" rpy="0 0 0"/>
+      <geometry>
+        <cylinder radius="${turntable_radius}" length="0.004"/>
+      </geometry>
+      <material name="anodized_black"/>
+    </visual>
+
+    <xacro:box_inertial x="${base_plate_length}" y="${base_plate_width}" z="${base_standoff_h}" mass="${base_mass}">
+      <origin xyz="-0.030 0 ${base_standoff_h / 2.0}" rpy="0 0 0"/>
+    </xacro:box_inertial>
+  </link>
+
+  <!-- Joint 1: Base Turret (Yaw around vertical Z-axis) -->
+  <joint name="joint1_base" type="revolute">
+    <parent link="base_link"/>
+    <child link="link1_waist"/>
+    <origin xyz="0 0 ${base_standoff_h + 0.004}" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="${j1_lower}" upper="${j1_upper}" velocity="${vel_limit_arm}" effort="${torque_limit_large}"/>
+    <dynamics damping="0.1" friction="0.05"/>
+  </joint>
+
+  <!-- Link 1: Waist / Turret (Rotating Bearing Disc & Shoulder U-Bracket) -->
+  <link name="link1_waist">
+    <!-- Rotating Turntable Disc -->
+    <visual>
+      <origin xyz="0 0 0.002" rpy="0 0 0"/>
+      <geometry>
+        <cylinder radius="${turntable_radius}" length="0.004"/>
+      </geometry>
+      <material name="anodized_black"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0.002" rpy="0 0 0"/>
+      <geometry>
+        <cylinder radius="${turntable_radius}" length="0.004"/>
+      </geometry>
+    </collision>
+
+    <!-- Shoulder Multi-function U-Bracket base -->
+    <visual>
+      <origin xyz="0 0 0.015" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.054 0.046 0.024"/>
+      </geometry>
+      <material name="anodized_black"/>
+    </visual>
+
+    <!-- Shoulder Pitch Servo (Servo 2) mounted horizontally with red accent band -->
+    <xacro:standard_servo_visual color="matte_black" band_color="servo_red">
+      <origin xyz="0 0 ${shoulder_offset_z}" rpy="${pi/2.0} 0 0"/>
+    </xacro:standard_servo_visual>
+
+    <xacro:cylinder_inertial radius="${turntable_radius}" length="0.040" mass="${link1_mass}">
+      <origin xyz="0 0 0.020" rpy="0 0 0"/>
+    </xacro:cylinder_inertial>
+  </link>
+
+  <!-- Joint 2: Shoulder (Pitch around horizontal Y-axis) -->
+  <joint name="joint2_shoulder" type="revolute">
+    <parent link="link1_waist"/>
+    <child link="link2_upper_arm"/>
+    <origin xyz="0 0 ${shoulder_offset_z}" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="${j2_lower}" upper="${j2_upper}" velocity="${vel_limit_arm}" effort="${torque_limit_large}"/>
+    <dynamics damping="0.15" friction="0.08"/>
+  </joint>
+
+  <!-- Link 2: Upper Arm (Characteristic Aluminum Dual-Strut Channel from Photo) -->
+  <link name="link2_upper_arm">
+    <!-- Left Aluminum Strut Plate with weight-reduction profile -->
+    <visual>
+      <origin xyz="0 0.020 ${link2_length / 2.0}" rpy="0 0 0"/>
+      <geometry>
+        <box size="${link2_beam_w} ${link2_beam_t} ${link2_length}"/>
+      </geometry>
+      <material name="anodized_black"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0.020 ${link2_length / 2.0}" rpy="0 0 0"/>
+      <geometry>
+        <box size="${link2_beam_w} ${link2_beam_t} ${link2_length}"/>
+      </geometry>
+    </collision>
+
+    <!-- Right Aluminum Strut Plate -->
+    <visual>
+      <origin xyz="0 -0.020 ${link2_length / 2.0}" rpy="0 0 0"/>
+      <geometry>
+        <box size="${link2_beam_w} ${link2_beam_t} ${link2_length}"/>
+      </geometry>
+      <material name="anodized_black"/>
+    </visual>
+    <collision>
+      <origin xyz="0 -0.020 ${link2_length / 2.0}" rpy="0 0 0"/>
+      <geometry>
+        <box size="${link2_beam_w} ${link2_beam_t} ${link2_length}"/>
+      </geometry>
+    </collision>
+
+    <!-- Center Aluminum Cross-Brace -->
+    <visual>
+      <origin xyz="0 0 ${link2_length / 2.0}" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.028 0.040 0.003"/>
+      </geometry>
+      <material name="anodized_black"/>
+    </visual>
+
+    <!-- Elbow Servo (Servo 3) mounted at the top of the upper arm strut -->
+    <xacro:standard_servo_visual color="matte_black" band_color="servo_red">
+      <origin xyz="0 0 ${link2_length}" rpy="${pi/2.0} 0 0"/>
+    </xacro:standard_servo_visual>
+
+    <xacro:box_inertial x="${link2_beam_w}" y="0.045" z="${link2_length}" mass="${link2_mass}">
+      <origin xyz="0 0 ${link2_length / 2.0}" rpy="0 0 0"/>
+    </xacro:box_inertial>
+  </link>
+
+  <!-- Joint 3: Elbow (Pitch around horizontal Y-axis) -->
+  <joint name="joint3_elbow" type="revolute">
+    <parent link="link2_upper_arm"/>
+    <child link="link3_forearm"/>
+    <origin xyz="0 0 ${link2_length}" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="${j3_lower}" upper="${j3_upper}" velocity="${vel_limit_arm}" effort="${torque_limit_large}"/>
+    <dynamics damping="0.12" friction="0.06"/>
+  </joint>
+
+  <!-- Link 3: Forearm (Aluminum Channel with Polished Silver Standoff Spacer) -->
+  <link name="link3_forearm">
+    <!-- Main Forearm Channel Bracket -->
+    <visual>
+      <origin xyz="0 0 ${link3_length / 2.0}" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.030 0.038 ${link3_length}"/>
+      </geometry>
+      <material name="anodized_black"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 ${link3_length / 2.0}" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.030 0.038 ${link3_length}"/>
+      </geometry>
+    </collision>
+
+    <!-- Prominent Polished Aluminum Standoff Spacer (as seen in uploaded photo) -->
+    <visual>
+      <origin xyz="-0.016 0 ${link3_length * 0.45}" rpy="0 ${pi/2.0} 0"/>
+      <geometry>
+        <cylinder radius="0.005" length="0.045"/>
+      </geometry>
+      <material name="aluminum_silver"/>
+    </visual>
+
+    <!-- Wrist Pitch Servo (Servo 4) mounted at distal end -->
+    <xacro:standard_servo_visual color="matte_black" band_color="servo_red">
+      <origin xyz="0 0 ${link3_length}" rpy="${pi/2.0} 0 0"/>
+    </xacro:standard_servo_visual>
+
+    <xacro:box_inertial x="0.030" y="0.038" z="${link3_length}" mass="${link3_mass}">
+      <origin xyz="0 0 ${link3_length / 2.0}" rpy="0 0 0"/>
+    </xacro:box_inertial>
+  </link>
+
+  <!-- Joint 4: Wrist Pitch (Pitch around horizontal Y-axis) -->
+  <joint name="joint4_wrist_pitch" type="revolute">
+    <parent link="link3_forearm"/>
+    <child link="link4_wrist_pitch"/>
+    <origin xyz="0 0 ${link3_length}" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="${j4_lower}" upper="${j4_upper}" velocity="${vel_limit_arm}" effort="${torque_limit_small}"/>
+    <dynamics damping="0.05" friction="0.03"/>
+  </joint>
+
+  <!-- Link 4: Wrist Pitch Fork & Wrist Roll Servo Housing -->
+  <link name="link4_wrist_pitch">
+    <!-- Aluminum Fork / U-Bracket -->
+    <visual>
+      <origin xyz="0 0 ${link4_length / 2.0}" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.036 0.044 ${link4_length}"/>
+      </geometry>
+      <material name="anodized_black"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 ${link4_length / 2.0}" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.036 0.044 ${link4_length}"/>
+      </geometry>
+    </collision>
+
+    <!-- Wrist Roll Servo (Servo 5) aligned axially along Z to rotate gripper -->
+    <xacro:standard_servo_visual color="matte_black" band_color="servo_red">
+      <origin xyz="0 0 ${link4_length * 0.70}" rpy="0 0 0"/>
+    </xacro:standard_servo_visual>
+
+    <xacro:box_inertial x="0.036" y="0.044" z="${link4_length}" mass="${link4_mass}">
+      <origin xyz="0 0 ${link4_length / 2.0}" rpy="0 0 0"/>
+    </xacro:box_inertial>
+  </link>
+
+  <!-- Joint 5: Wrist Roll (Roll around longitudinal tool axis Z) -->
+  <joint name="joint5_wrist_roll" type="revolute">
+    <parent link="link4_wrist_pitch"/>
+    <child link="gripper_base_link"/>
+    <origin xyz="0 0 ${link4_length}" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="${j5_lower}" upper="${j5_upper}" velocity="${vel_limit_arm}" effort="${torque_limit_small}"/>
+    <dynamics damping="0.05" friction="0.02"/>
+  </joint>
+
+  <!-- ============================================================================== -->
+  <!--               GRIPPER CLAW ASSEMBLY (SERVO 6 WITH INTERLOCKING GEARS)          -->
+  <!-- ============================================================================== -->
+
+  <!-- Gripper Chassis: Houses Servo 6 and the Interlocking Spur Gear Transmission -->
+  <link name="gripper_base_link">
+    <!-- Flange adapter rotating disc -->
+    <visual>
+      <origin xyz="0 0 0.002" rpy="0 0 0"/>
+      <geometry>
+        <cylinder radius="0.016" length="0.004"/>
+      </geometry>
+      <material name="aluminum_silver"/>
+    </visual>
+
+    <!-- Gripper Main Black Chassis Body -->
+    <visual>
+      <origin xyz="0 0 0.018" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.048 0.058 0.028"/>
+      </geometry>
+      <material name="anodized_black"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0.018" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.048 0.058 0.028"/>
+      </geometry>
+    </collision>
+
+    <!-- Gripper Actuator (Servo 6) mounted transversely inside chassis -->
+    <xacro:standard_servo_visual color="matte_black" band_color="servo_red">
+      <origin xyz="0 0 0.018" rpy="0 0 0"/>
+    </xacro:standard_servo_visual>
+
+    <!-- Left Intermeshing Spur Gear Hub -->
+    <visual>
+      <origin xyz="0 0.014 0.034" rpy="0 ${pi/2.0} 0"/>
+      <geometry>
+        <cylinder radius="0.012" length="0.006"/>
+      </geometry>
+      <material name="anodized_black"/>
+    </visual>
+
+    <!-- Right Intermeshing Spur Gear Hub -->
+    <visual>
+      <origin xyz="0 -0.014 0.034" rpy="0 ${pi/2.0} 0"/>
+      <geometry>
+        <cylinder radius="0.012" length="0.006"/>
+      </geometry>
+      <material name="anodized_black"/>
+    </visual>
+
+    <xacro:box_inertial x="0.048" y="0.058" z="0.034" mass="${gripper_base_mass}">
+      <origin xyz="0 0 0.018" rpy="0 0 0"/>
+    </xacro:box_inertial>
+  </link>
+
+  <!-- Joint 6: Active Gripper Finger (Left Curved Claw Driven by Servo 6) -->
+  <joint name="joint6_gripper" type="revolute">
+    <parent link="gripper_base_link"/>
+    <child link="gripper_left_finger"/>
+    <origin xyz="0 0.014 0.034" rpy="0 0 0"/>
+    <axis xyz="1 0 0"/>
+    <limit lower="${grip_lower}" upper="${grip_upper}" velocity="${vel_limit_grip}" effort="${torque_limit_small}"/>
+    <dynamics damping="0.02" friction="0.02"/>
+  </joint>
+
+  <!-- Left Claw Finger (Curved Anodized Black Jaw with Serrated Grip Tip) -->
+  <link name="gripper_left_finger">
+    <!-- Finger Upper Pivot Arm -->
+    <visual>
+      <origin xyz="0 -0.008 0.024" rpy="0.35 0 0"/>
+      <geometry>
+        <box size="0.008 0.012 0.048"/>
+      </geometry>
+      <material name="anodized_black"/>
+    </visual>
+    <collision>
+      <origin xyz="0 -0.008 0.024" rpy="0.35 0 0"/>
+      <geometry>
+        <box size="0.008 0.012 0.048"/>
+      </geometry>
+    </collision>
+
+    <!-- Finger Inward Curved Tip (The actual pinching jaw seen in photo) -->
+    <visual>
+      <origin xyz="0 -0.018 0.048" rpy="-0.30 0 0"/>
+      <geometry>
+        <box size="0.008 0.010 0.030"/>
+      </geometry>
+      <material name="anodized_black"/>
+    </visual>
+    <collision>
+      <origin xyz="0 -0.018 0.048" rpy="-0.30 0 0"/>
+      <geometry>
+        <box size="0.008 0.010 0.030"/>
+      </geometry>
+    </collision>
+
+    <xacro:box_inertial x="0.010" y="0.020" z="0.055" mass="${finger_mass}">
+      <origin xyz="0 -0.012 0.030" rpy="0 0 0"/>
+    </xacro:box_inertial>
+  </link>
+
+  <!-- Gripper Mimic Joint (Right Finger Geared to Rotate Inward Symmetrically) -->
+  <joint name="joint6_gripper_mimic" type="revolute">
+    <parent link="gripper_base_link"/>
+    <child link="gripper_right_finger"/>
+    <origin xyz="0 -0.014 0.034" rpy="0 0 0"/>
+    <axis xyz="1 0 0"/>
+    <limit lower="${-grip_upper}" upper="${-grip_lower}" velocity="${vel_limit_grip}" effort="${torque_limit_small}"/>
+    <mimic joint="joint6_gripper" multiplier="-1.0" offset="0.0"/>
+    <dynamics damping="0.02" friction="0.02"/>
+  </joint>
+
+  <!-- Right Claw Finger -->
+  <link name="gripper_right_finger">
+    <visual>
+      <origin xyz="0 0.008 0.024" rpy="-0.35 0 0"/>
+      <geometry>
+        <box size="0.008 0.012 0.048"/>
+      </geometry>
+      <material name="anodized_black"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0.008 0.024" rpy="-0.35 0 0"/>
+      <geometry>
+        <box size="0.008 0.012 0.048"/>
+      </geometry>
+    </collision>
+
+    <visual>
+      <origin xyz="0 0.018 0.048" rpy="0.30 0 0"/>
+      <geometry>
+        <box size="0.008 0.010 0.030"/>
+      </geometry>
+      <material name="anodized_black"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0.018 0.048" rpy="0.30 0 0"/>
+      <geometry>
+        <box size="0.008 0.010 0.030"/>
+      </geometry>
+    </collision>
+
+    <xacro:box_inertial x="0.010" y="0.020" z="0.055" mass="${finger_mass}">
+      <origin xyz="0 0.012 0.030" rpy="0 0 0"/>
+    </xacro:box_inertial>
+  </link>
+
+  <!-- Tool Center Point (TCP) / Grasp Center Frame for MoveIt 2 Planning -->
+  <link name="tool0"/>
+  <joint name="gripper_to_tool0" type="fixed">
+    <parent link="gripper_base_link"/>
+    <child link="tool0"/>
+    <origin xyz="0 0 0.082" rpy="0 0 0"/> <!-- Situated directly between claw tips -->
+  </joint>
+
+</robot>

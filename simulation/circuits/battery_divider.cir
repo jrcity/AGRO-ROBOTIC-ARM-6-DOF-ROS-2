@@ -1,0 +1,37 @@
+* Battery Voltage Divider Simulation with ADC Sample Transient
+* Target: 2S LiPo (6.0V discharged to 8.4V fully charged)
+* Scaled to ESP32-S3 ADC (max ~2.8V safe range with 11dB attenuation)
+
+.param V_BAT_NOM=7.4
+V_BAT in 0 DC 7.4
+
+* Voltage Divider
+R1 in adc_node 100k
+R2 adc_node 0 47k
+C_filt adc_node 0 100n
+
+* Load representing ESP32-S3 ADC Sampling:
+* During S&H sampling phase, an internal ~10pF sampling cap is connected through ~3k switch resistance.
+* S&H pulses periodically (e.g., at 100us intervals, active for 2us)
+V_sample_clk clk 0 PULSE(0 3.3 100u 10n 10n 2u 100u)
+S_sample adc_node adc_sample clk 0 SMOD
+R_sw adc_sample sample_cap_node 3k
+C_sample sample_cap_node 0 10p
+
+.model SMOD SW(Ron=1 Roff=1e9 Vt=1.5)
+
+.control
+  * 1. DC Sweep from 6.0V (dead) to 8.4V (full)
+  dc V_BAT 6.0 8.4 0.1
+  echo "=== DC TRANSFER CHARACTERISTIC ==="
+  print v(adc_node) i(V_BAT)
+
+  * 2. Transient Analysis to verify sampling capacitor sag
+  tran 1u 500u
+  echo "=== TRANSIENT SAMPLING ANALYSIS ==="
+  meas tran v_adc_steady avg v(adc_node) from=50u to=100u
+  meas tran v_sample_min min v(adc_node) from=100u to=105u
+  echo "Steady ADC Voltage: $&v_adc_steady V"
+  echo "Min ADC Voltage during sample: $&v_sample_min V"
+.endc
+.end

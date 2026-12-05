@@ -1,0 +1,222 @@
+(export (version D)
+  (design
+    (source "/home/jr/Projects/ROBOTIC-ARM-6-DOF/hardware/kicad/robot_controller.kicad_sch")
+    (date "2026-11-13T14:41:00")
+    (tool "KiCad 8.0.0 Netlist Export / Robot Controller (ESP32-S3-CAM + 2S2P 18650)")
+    (sheet (number 1) (name /) (tstamps /)
+      (title_block
+        (title "6-DOF Robotic Arm - Robot Actuator & Vision Controller")
+        (company "Agricultural Robotics Research Team")
+        (rev "v3.0-2S2P-Corrected")
+        (date "2026-11-13")
+        (comment (number 1) (value "2S2P 18650, 2S BMS, 8.4V Boost Charger, 8A Buck-Boost 6V, MP1584 5V, PCA9685 on 3.3V Logic")))))
+  (components
+    (comp (ref BT1)
+      (value 2S2P_18650_Pack)
+      (footprint Battery:BatteryHolder_4x18650_2S2P)
+      (fields
+        (field (name Description) "4x 18650 Li-ion Cells wired 2S2P (7.4V nom, 6.0V-8.4V)"))
+      (libsource (lib Device) (part Battery) (description "2S2P Battery Pack"))
+      (sheetpath (names /) (tstamps /)))
+    (comp (ref J_XT60)
+      (value XT60_Connector)
+      (footprint Connector_AMASS:AMASS_XT60-M_1x02_P7.20mm_Vertical)
+      (fields
+        (field (name Description) "Keyed High-Current Polarized DC Connector"))
+      (libsource (lib Connector) (part Conn_01x02_Pin) (description "XT60 Connector"))
+      (sheetpath (names /) (tstamps /)))
+    (comp (ref U_BMS)
+      (value BMS_2S_15A_Bal)
+      (footprint Module:BMS_2S_Li-ion_Balancing)
+      (fields
+        (field (name Description) "2S Li-ion Protection Board with Balancing (B+, BM, B-, P+, P-)"))
+      (libsource (lib Battery_Management) (part BMS_2S) (description "2S BMS"))
+      (sheetpath (names /) (tstamps /)))
+    (comp (ref U_CHG)
+      (value Charger_2S_8.4V_Boost)
+      (footprint Module:IP2326_or_TP5100_2S_Boost)
+      (fields
+        (field (name Description) "Type-C 5V Input to 8.40V CC/CV 2S Boost Charger Module"))
+      (libsource (lib Battery_Management) (part Li-ion_Charger_2S) (description "2S Boost Charger"))
+      (sheetpath (names /) (tstamps /)))
+    (comp (ref F1)
+      (value Fuse_Blade_10A)
+      (footprint Fuse:Fuseholder_MiniBlade_Automotive)
+      (fields
+        (field (name Description) "10A Mini Blade Automotive Fuse"))
+      (libsource (lib Device) (part Fuse) (description "10A Main Fuse"))
+      (sheetpath (names /) (tstamps /)))
+    (comp (ref SW_MAIN)
+      (value SW_Rocker_10A)
+      (footprint Button_Switch_THT:SW_Rocker_SPST_KCD1_10A)
+      (fields
+        (field (name Description) "10A DC Master Power Switch"))
+      (libsource (lib Switch) (part SW_SPST) (description "Master Switch"))
+      (sheetpath (names /) (tstamps /)))
+    (comp (ref SW_ESTOP)
+      (value E-Stop_Mushroom_10A)
+      (footprint Button_Switch_THT:SW_Push_Mushroom_NC_NO)
+      (fields
+        (field (name Description) "Emergency Stop Switch (10A NC in series with 6V, NO to GPIO)"))
+      (libsource (lib Switch) (part SW_Push_Dual) (description "E-Stop NC/NO"))
+      (sheetpath (names /) (tstamps /)))
+    (comp (ref REG1)
+      (value BuckBoost_6V_8A)
+      (footprint Module:LTC3780_or_HighCurrent_BuckBoost)
+      (fields
+        (field (name Description) "8A Servo Regulator (6.0V Output, Input 6.0V-8.4V)"))
+      (libsource (lib Regulator_Switching) (part BuckBoost_Module) (description "Servo Power Converter"))
+      (sheetpath (names /) (tstamps /)))
+    (comp (ref REG2)
+      (value MP1584EN_5V)
+      (footprint Module:MP1584EN_Buck)
+      (fields
+        (field (name Description) "Step-Down Buck Regulator (7.4V to 5.0V Logic)"))
+      (libsource (lib Regulator_Switching) (part MP1584EN) (description "Logic Buck"))
+      (sheetpath (names /) (tstamps /)))
+    (comp (ref U1)
+      (value ESP32-S3-CAM)
+      (footprint Module:ESP32-S3-CAM_Socket_2x08)
+      (fields
+        (field (name Description) "ESP32-S3-CAM Dual-Core MCU & OV2640 Module"))
+      (libsource (lib MCU_Espressif) (part ESP32-S3-CAM) (description "ESP32-S3-CAM"))
+      (sheetpath (names /) (tstamps /)))
+    (comp (ref U_PCA)
+      (value PCA9685_Module)
+      (footprint Module:PCA9685_Module)
+      (fields
+        (field (name Description) "16-Channel 12-bit PWM Servo Driver (VCC from 3V3, V+ from +6V_SERVO)"))
+      (libsource (lib Driver_LED) (part PCA9685) (description "PWM Driver"))
+      (sheetpath (names /) (tstamps /)))
+    (comp (ref C1)
+      (value 2200uF_16V_LowESR)
+      (footprint Capacitor_THT:CP_Radial_D12.5mm_P5.00mm)
+      (fields
+        (field (name Description) "Low-ESR Inrush Buffer Capacitor across PCA9685 V+/GND"))
+      (libsource (lib Device) (part C_Polarized) (description "Bulk Capacitor"))
+      (sheetpath (names /) (tstamps /)))
+    (comp (ref C2)
+      (value 1000uF_16V_LowESR)
+      (footprint Capacitor_THT:CP_Radial_D10.0mm_P5.00mm)
+      (fields
+        (field (name Description) "Low-ESR Decoupling Capacitor at REG1 Output (+6V_REG)"))
+      (libsource (lib Device) (part C_Polarized) (description "Filter Capacitor"))
+      (sheetpath (names /) (tstamps /)))
+    (comp (ref R1)
+      (value 100k_1%)
+      (footprint Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm)
+      (fields
+        (field (name Description) "Battery Divider Upper Resistor (VBAT to ADC1)"))
+      (libsource (lib Device) (part R) (description "Resistor"))
+      (sheetpath (names /) (tstamps /)))
+    (comp (ref R2)
+      (value 33k_1%)
+      (footprint Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm)
+      (fields
+        (field (name Description) "Battery Divider Lower Resistor (ADC1 to GND)"))
+      (libsource (lib Device) (part R) (description "Resistor"))
+      (sheetpath (names /) (tstamps /)))
+    (comp (ref C3)
+      (value 100nF)
+      (footprint Capacitor_THT:C_Disc_D5.0mm_P2.50mm)
+      (fields
+        (field (name Description) "Battery Sense Filter Capacitor across R2"))
+      (libsource (lib Device) (part C) (description "Capacitor"))
+      (sheetpath (names /) (tstamps /)))
+    (comp (ref R3)
+      (value 330R)
+      (footprint Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm)
+      (fields
+        (field (name Description) "LED Current Limiting Resistor"))
+      (libsource (lib Device) (part R) (description "Resistor"))
+      (sheetpath (names /) (tstamps /)))
+    (comp (ref LED1)
+      (value LED_Red_5mm)
+      (footprint LED_THT:LED_D5.0mm)
+      (fields
+        (field (name Description) "Fault & ROS 2 Link Status Indicator LED"))
+      (libsource (lib Device) (part LED) (description "Indicator LED"))
+      (sheetpath (names /) (tstamps /)))
+    (comp (ref C4)
+      (value 100nF)
+      (footprint Capacitor_THT:C_Disc_D5.0mm_P2.50mm)
+      (fields
+        (field (name Description) "E-Stop NO Contact Hardware Debounce Capacitor (Optional)"))
+      (libsource (lib Device) (part C) (description "Capacitor"))
+      (sheetpath (names /) (tstamps /))))
+  (nets
+    (net (code 1) (name CELL_POS)
+      (node (ref BT1) (pin 1))
+      (node (ref U_BMS) (pin 1))) ; B+
+    (net (code 2) (name BM)
+      (node (ref BT1) (pin 2))
+      (node (ref U_BMS) (pin 2))) ; BM
+    (net (code 3) (name CELL_NEG)
+      (node (ref BT1) (pin 3))
+      (node (ref U_BMS) (pin 3))) ; B-
+    (net (code 4) (name PACK_P)
+      (node (ref U_BMS) (pin 4)) ; P+
+      (node (ref U_CHG) (pin 3)) ; OUT+
+      (node (ref J_XT60) (pin 1))
+      (node (ref F1) (pin 1)))
+    (net (code 5) (name GND)
+      (node (ref U_BMS) (pin 5)) ; P- (Star Ground Point)
+      (node (ref U_CHG) (pin 4)) ; OUT-
+      (node (ref J_XT60) (pin 2))
+      (node (ref REG1) (pin 2)) ; IN-
+      (node (ref REG1) (pin 4)) ; OUT-
+      (node (ref REG2) (pin 2)) ; IN-
+      (node (ref REG2) (pin 4)) ; OUT-
+      (node (ref U1) (pin 2)) ; GND
+      (node (ref U_PCA) (pin 2)) ; Logic GND
+      (node (ref U_PCA) (pin 6)) ; OE tied to GND
+      (node (ref U_PCA) (pin 8)) ; Power Terminal GND
+      (node (ref C1) (pin 2))
+      (node (ref C2) (pin 2))
+      (node (ref R2) (pin 2))
+      (node (ref C3) (pin 2))
+      (node (ref C4) (pin 2))
+      (node (ref LED1) (pin 2)) ; Cathode
+      (node (ref SW_ESTOP) (pin 4))) ; NO contact return
+    (net (code 6) (name VBAT)
+      (node (ref F1) (pin 2))
+      (node (ref SW_MAIN) (pin 1))
+      (node (ref SW_MAIN) (pin 2))
+      (node (ref REG1) (pin 1)) ; IN+
+      (node (ref REG2) (pin 1)) ; IN+
+      (node (ref R1) (pin 1)))
+    (net (code 7) (name +6V_REG)
+      (node (ref REG1) (pin 3)) ; OUT+
+      (node (ref C2) (pin 1))
+      (node (ref SW_ESTOP) (pin 1))) ; NC contact input
+    (net (code 8) (name +6V_SERVO)
+      (node (ref SW_ESTOP) (pin 2)) ; NC contact output
+      (node (ref U_PCA) (pin 7)) ; Power Terminal V+
+      (node (ref C1) (pin 1)))
+    (net (code 9) (name +5V)
+      (node (ref REG2) (pin 3)) ; OUT+
+      (node (ref U1) (pin 1))) ; 5V Pin
+    (net (code 10) (name +3V3)
+      (node (ref U1) (pin 3)) ; 3V3 Pin
+      (node (ref U_PCA) (pin 1))) ; Logic VCC
+    (net (code 11) (name I2C_SDA)
+      (node (ref U1) (pin 4)) ; Assigned SDA pin
+      (node (ref U_PCA) (pin 3))) ; SDA
+    (net (code 12) (name I2C_SCL)
+      (node (ref U1) (pin 5)) ; Assigned SCL pin
+      (node (ref U_PCA) (pin 4))) ; SCL
+    (net (code 13) (name BATT_SENSE)
+      (node (ref R1) (pin 2))
+      (node (ref R2) (pin 1))
+      (node (ref C3) (pin 1))
+      (node (ref U1) (pin 6))) ; Assigned ADC1 pin (GPIO1)
+    (net (code 14) (name ESTOP_SENSE)
+      (node (ref SW_ESTOP) (pin 3)) ; NO contact sense
+      (node (ref C4) (pin 1))
+      (node (ref U1) (pin 7))) ; Assigned GPIO (GPIO2)
+    (net (code 15) (name LED_FAULT)
+      (node (ref U1) (pin 8)) ; Assigned LED GPIO (GPIO21)
+      (node (ref R3) (pin 1)))
+    (net (code 16) (name LED_ANODE)
+      (node (ref R3) (pin 2))
+      (node (ref LED1) (pin 1)))))

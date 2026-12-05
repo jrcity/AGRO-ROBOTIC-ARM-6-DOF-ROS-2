@@ -1,0 +1,47 @@
+* Servo Rail Transient Droop under Load Step (6V Buck Rail)
+* Compares 100uF vs 1000uF vs 2200uF bulk capacitance during 4A servo inrush
+* Step: 0.2A -> 4.0A in 5 microseconds (realistic fast PWM / stall transition)
+
+* BRANCH 1: 100uF (Under-sized ceramic / small electrolytic, ESR = 150mOhm)
+V_B1 b1_in 0 DC 6.0
+R_buck1 b1_in b1_wire 0.04
+L_buck1 b1_wire b1_cable 3u
+R_cable1 b1_cable rail_100u 0.04
+C_bulk1 rail_100u cap1_esr 100u
+R_esr1 cap1_esr 0 0.15
+I_load1 rail_100u 0 PWL(0 0.2 1m 0.2 1.005m 4.0 3m 4.0 3.005m 0.2 5m 0.2)
+
+* BRANCH 2: 1000uF (Standard bulk capacitor, ESR = 40mOhm)
+V_B2 b2_in 0 DC 6.0
+R_buck2 b2_in b2_wire 0.04
+L_buck2 b2_wire b2_cable 3u
+R_cable2 b2_cable rail_1000u 0.04
+C_bulk2 rail_1000u cap2_esr 1000u
+R_esr2 cap2_esr 0 0.04
+I_load2 rail_1000u 0 PWL(0 0.2 1m 0.2 1.005m 4.0 3m 4.0 3.005m 0.2 5m 0.2)
+
+* BRANCH 3: 2200uF (Recommended low-ESR bulk capacitor, ESR = 20mOhm)
+V_B3 b3_in 0 DC 6.0
+R_buck3 b3_in b3_wire 0.04
+L_buck3 b3_wire b3_cable 3u
+R_cable3 b3_cable rail_2200u 0.04
+C_bulk3 rail_2200u cap3_esr 2200u
+R_esr3 cap3_esr 0 0.02
+I_load3 rail_2200u 0 PWL(0 0.2 1m 0.2 1.005m 4.0 3m 4.0 3.005m 0.2 5m 0.2)
+
+.control
+  tran 1u 5m
+  echo "=== SERVO RAIL TRANSIENT DROOP COMPARISON ==="
+  meas tran v_min_100u min v(rail_100u) from=1m to=1.5m
+  meas tran v_min_1000u min v(rail_1000u) from=1m to=1.5m
+  meas tran v_min_2200u min v(rail_2200u) from=1m to=1.5m
+
+  let droop_100u = 6.0 - v_min_100u
+  let droop_1000u = 6.0 - v_min_1000u
+  let droop_2200u = 6.0 - v_min_2200u
+
+  echo "100uF:  Minimum Voltage = $&v_min_100u V (Transient Droop = $&droop_100u V)"
+  echo "1000uF: Minimum Voltage = $&v_min_1000u V (Transient Droop = $&droop_1000u V)"
+  echo "2200uF: Minimum Voltage = $&v_min_2200u V (Transient Droop = $&droop_2200u V)"
+.endc
+.end

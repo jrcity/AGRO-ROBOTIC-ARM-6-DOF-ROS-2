@@ -1,0 +1,39 @@
+* Joystick Low-Pass RC Filter Simulation
+* Evaluates noise attenuation from switching supplies & Wi-Fi bursts
+* Potentiometer: 10k, worst-case Thevenin impedance is at center (2.5k)
+
+* Signal source: 1.65V DC (center) + AC 1V for Bode + high frequency noise
+V_pot in_pot 0 DC 1.65 AC 1.0 SIN(1.65 0.2 10k 0 0)
+
+* Potentiometer internal Thevenin impedance (R_pot/4 = 2.5k at center tap)
+R_pot_thev in_pot wiper 2.5k
+
+* Anti-aliasing RC filter
+R_filter wiper adc_in 1k
+C_filter adc_in 0 100n
+
+* ESP32 ADC input impedance load (typ > 100MOhm leakage)
+R_adc_in adc_in 0 100Meg
+
+.control
+  * 1. AC Frequency Response (1 Hz to 100 kHz)
+  ac dec 20 1 100k
+  echo "=== AC FREQUENCY RESPONSE ==="
+  meas ac f_3db when vdb(adc_in)=-3.0
+  meas ac gain_100hz find vdb(adc_in) at=100
+  meas ac gain_1khz find vdb(adc_in) at=1k
+  meas ac gain_10khz find vdb(adc_in) at=10k
+  echo "Cutoff Frequency (-3dB): $&f_3db Hz"
+  echo "Attenuation at 100 Hz: $&gain_100hz dB"
+  echo "Attenuation at 1 kHz: $&gain_1khz dB"
+  echo "Attenuation at 10 kHz: $&gain_10khz dB"
+
+  * 2. Transient Response to 10 kHz 200mV ripple
+  tran 1u 2m
+  echo "=== TRANSIENT NOISE ATTENUATION ==="
+  meas tran pk_in pp v(wiper) from=1m to=2m
+  meas tran pk_out pp v(adc_in) from=1m to=2m
+  echo "Input ripple pk-to-pk: $&pk_in V"
+  echo "Filtered ADC ripple pk-to-pk: $&pk_out V"
+.endc
+.end

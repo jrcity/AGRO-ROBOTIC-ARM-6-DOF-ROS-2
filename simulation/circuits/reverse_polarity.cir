@@ -1,0 +1,61 @@
+* Reverse-Polarity Protection: P-MOSFET vs Schottky Diode
+* Target: 2S LiPo (8.4V max, 4A load current)
+* Key insight: In high-side P-MOSFET protection, Drain connects to Input (Battery)
+* and Source connects to Output (Load) so the parasitic body diode blocks reverse voltage.
+
+.model PMOS_SW PMOS (LEVEL=1 VTO=-1.8 KP=15 RD=0.015 RS=0.015)
+.model D_SCHOTTKY D (IS=1e-7 RS=0.04 N=1.05 BV=40 IBV=1m)
+.model D_BODY D (IS=1e-9 RS=0.02 N=1.1)
+.model D_ZENER D (BV=12 IBV=1m IS=1e-11)
+
+* Test Supplies: Normal (+8.4V) and Inadvertent Reversed (-8.4V)
+V_BAT_FWD bat_fwd 0 DC 8.4
+V_BAT_REV bat_rev 0 DC -8.4
+
+* ================= 1. P-MOSFET: FORWARD (+8.4V) =================
+* M1: Drain=bat_fwd, Gate=gate_pmos_fwd, Source=load_pmos_fwd, Bulk=load_pmos_fwd
+M1 bat_fwd gate_pmos_fwd load_pmos_fwd load_pmos_fwd PMOS_SW W=10000u L=1u
+* Body diode: Anode=Drain (bat_fwd), Cathode=Source (load_pmos_fwd)
+D_body1 bat_fwd load_pmos_fwd D_BODY
+* Gate pulled to GND through 100k
+R_gate1 gate_pmos_fwd 0 100k
+* 12V Zener protects V_GS from exceeding breakdown (clamped between Gate and Source)
+D_zener1 gate_pmos_fwd load_pmos_fwd D_ZENER
+R_load1 load_pmos_fwd 0 2.1  ; ~4A load at ~8.4V
+
+* ================= 2. P-MOSFET: REVERSED (-8.4V) =================
+M2 bat_rev gate_pmos_rev load_pmos_rev load_pmos_rev PMOS_SW W=10000u L=1u
+D_body2 bat_rev load_pmos_rev D_BODY
+R_gate2 gate_pmos_rev 0 100k
+D_zener2 gate_pmos_rev load_pmos_rev D_ZENER
+R_load2 load_pmos_rev 0 2.1
+
+* ================= 3. SCHOTTKY DIODE: FORWARD (+8.4V) =================
+D_sch_fwd bat_fwd load_sch_fwd D_SCHOTTKY
+R_load3 load_sch_fwd 0 2.1
+
+* ================= 4. SCHOTTKY DIODE: REVERSED (-8.4V) =================
+D_sch_rev bat_rev load_sch_rev D_SCHOTTKY
+R_load4 load_sch_rev 0 2.1
+
+.control
+  op
+  echo "=== FORWARD CONDUCTION COMPARISON (+8.4V, ~4A) ==="
+  echo "P-MOSFET Load Voltage: $&v(load_pmos_fwd) V"
+  let drop_pmos = v(bat_fwd) - v(load_pmos_fwd)
+  echo "P-MOSFET Forward Drop: $&drop_pmos V"
+  let p_pmos = drop_pmos * (v(load_pmos_fwd)/2.1)
+  echo "P-MOSFET Power Dissipation: $&p_pmos W"
+
+  echo "Schottky Diode Load Voltage: $&v(load_sch_fwd) V"
+  let drop_sch = v(bat_fwd) - v(load_sch_fwd)
+  echo "Schottky Diode Forward Drop: $&drop_sch V"
+  let p_sch = drop_sch * (v(load_sch_fwd)/2.1)
+  echo "Schottky Diode Power Dissipation: $&p_sch W"
+
+  echo "=== REVERSE BLOCKING COMPARISON (-8.4V applied) ==="
+  echo "P-MOSFET Reverse Voltage at Load: $&v(load_pmos_rev) V"
+  echo "P-MOSFET Reverse Leakage Current: $&i(V_BAT_REV) A"
+  echo "Schottky Diode Reverse Voltage at Load: $&v(load_sch_rev) V"
+.endc
+.end

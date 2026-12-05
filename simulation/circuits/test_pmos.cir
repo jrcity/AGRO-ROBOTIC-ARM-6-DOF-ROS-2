@@ -1,0 +1,26 @@
+* Test P-MOSFET reverse polarity with Drain at Input, Source at Output
+.model PMOS_SW PMOS (LEVEL=1 VTO=-1.8 KP=15 RD=0.015 RS=0.015)
+.model D_BODY D (IS=1e-9 RS=0.02 N=1.1)
+
+* Forward: +8.4V
+V_FWD in_fwd 0 DC 8.4
+* PMOS: Drain=in_fwd, Gate=gate_fwd, Source=out_fwd, Bulk=out_fwd
+M1 in_fwd gate_fwd out_fwd out_fwd PMOS_SW W=10000u L=1u
+* Body diode: Anode is Drain (in_fwd), Cathode is Source/Bulk (out_fwd)
+D_body1 in_fwd out_fwd D_BODY
+R_gate1 gate_fwd 0 100k
+R_load1 out_fwd 0 2.1
+
+* Reverse: -8.4V
+V_REV in_rev 0 DC -8.4
+M2 in_rev gate_rev out_rev out_rev PMOS_SW W=10000u L=1u
+D_body2 in_rev out_rev D_BODY
+R_gate2 gate_rev 0 100k
+R_load2 out_rev 0 2.1
+
+.control
+  op
+  print v(in_fwd) v(out_fwd) (v(in_fwd)-v(out_fwd))
+  print v(in_rev) v(out_rev) i(V_REV)
+.endc
+.end

@@ -68,3 +68,4 @@ See [`ros2_ws/README.md`](ros2_ws/README.md) for `colcon build` steps and launch
   ./run_all.sh
   ```
 - **Wokwi firmware simulation**: Open [`simulation/firmware/`](simulation/firmware/) with PlatformIO + Wokwi (uses [`simulation/firmware/wokwi.toml`](simulation/firmware/wokwi.toml) and [`simulation/firmware/diagram.json`](simulation/firmware/diagram.json)).
+

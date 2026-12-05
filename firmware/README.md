@@ -84,3 +84,4 @@ Required libraries (see `platformio.ini`):
 3. [`bench_pca9685/bench_pca9685.ino`](bench_tests/bench_pca9685/bench_pca9685.ino) — Sweep servo channels `0–5` safely before mounting linkages.
 4. [`bench_espnow_rx/`](bench_tests/bench_espnow_rx/) + [`bench_espnow_tx/`](bench_tests/bench_espnow_tx/) — Confirm ESP-NOW link over shared 2.4 GHz hotspot channel.
 5. [`bench_camera_mjpeg/bench_camera_mjpeg.ino`](bench_tests/bench_camera_mjpeg/bench_camera_mjpeg.ino) — Verify MJPEG HTTP stream and PSRAM stability before running full `arduino_robot`.
+

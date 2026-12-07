@@ -101,13 +101,16 @@ void updateMotionProfiles(float dt) {
 
 void centerAllServos() {
     sweepEnabled = false;
+    Serial.println("[CAL] Centering servos sequentially (one after the other) at 1500 us...");
     for (int i = 0; i < NUM_SERVOS; i++) {
         servos[i].raw_override = true;
         servos[i].current_pos_deg = (i == 5) ? 45.0f : 0.0f;
         servos[i].target_pos_deg  = servos[i].current_pos_deg;
         pwm.setPWM(i, 0, usToCounts(1500));
+        Serial.printf("[CAL] Ch %d -> 1500 us\n", i);
+        delay(800); // Wait for each servo to settle before moving the next
     }
-    Serial.println("[CAL] ALL servos centered at 1500 us! Safe to install servo horns.");
+    Serial.println("[CAL] All servos centered sequentially at 1500 us! Safe to install servo horns.");
 }
 
 void printHelp() {
@@ -161,15 +164,29 @@ void processSerial() {
 }
 
 void setup() {
+    Wire.begin(PIN_ROBOT_SDA, PIN_ROBOT_SCL, 100000);
+    Wire.beginTransmission(0x40);
+    bool pcaOk = (Wire.endTransmission() == 0);
+    if (pcaOk) {
+        // Silence ALL channels before pwm.begin() so clicking Reset never jerks stale positions
+        Wire.beginTransmission(0x40);
+        Wire.write((uint8_t)0xFB);
+        Wire.write((uint8_t)0x00);
+        Wire.endTransmission();
+
+        Wire.beginTransmission(0x40);
+        Wire.write((uint8_t)0xFD);
+        Wire.write((uint8_t)0x10);
+        Wire.endTransmission();
+    }
+
     Serial.begin(115200);
     delay(800);
     Serial.println("=================================================");
     Serial.println("  SERVO CALIBRATION: GOOUUU V1.5 + PCA9685       ");
     Serial.println("=================================================");
     
-    Wire.begin(PIN_ROBOT_SDA, PIN_ROBOT_SCL, 100000);
-    Wire.beginTransmission(0x40);
-    if (Wire.endTransmission() != 0) {
+    if (!pcaOk) {
         Serial.println("[ERROR] PCA9685 not found at 0x40! Check VCC=3V3, SDA=G1, SCL=G2.");
     } else {
         Serial.println("[OK] PCA9685 found at 0x40.");
@@ -178,7 +195,10 @@ void setup() {
     pwm.begin();
     pwm.setOscillatorFrequency(27000000);
     pwm.setPWMFreq(SERVO_FREQ);
-    delay(10);
+    for (int i = 0; i < NUM_SERVOS; i++) {
+        pwm.setPWM(i, 0, 4096);
+    }
+    delay(100);
     
     for (int i = 0; i < NUM_SERVOS; i++) {
         servos[i].current_pos_deg = (i == 5) ? 45.0f : 0.0f;

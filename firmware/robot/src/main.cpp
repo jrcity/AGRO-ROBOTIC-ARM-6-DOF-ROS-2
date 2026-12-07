@@ -57,14 +57,26 @@ struct JointConstraints {
   float max_acc; // deg/sec^2
 };
 
-// Symmetric velocity/acceleration limits across full -90..+90 travel.
+// Global speed multiplier (0.80 = 80% speed across all 6 servos)
+static constexpr float SERVO_SPEED_SCALE = 0.80f;
+// Joystick polarity multipliers (+1.0f = normal, -1.0f = inverted)
+static constexpr float BASE_JOY_DIR     = -1.0f;
+static constexpr float SHOULDER_JOY_DIR = +1.0f;
+static constexpr float ELBOW_JOY_DIR    = +1.0f;
+
+// Default Test 1 folded C/hook pose (keeps Shoulder vertical at 0 deg to avoid overheating):
+//   Ch0 Base=0 (centered on cold boot; retained on Serial 'c'), Ch1 Shoulder=0 (vertical),
+//   Ch2 Elbow=-85 (forearm horizontal), Ch3 WristPitch=+70 (wrist up), Ch4 Roll=0, Ch5 Gripper=45
+static constexpr float HOME_DEG[NUM_SERVOS] = {0.0f, 0.0f, -85.0f, +70.0f, 0.0f, 45.0f};
+
+// Symmetric velocity/acceleration limits across full -90..+90 travel (scaled to 80%).
 const JointConstraints CONSTRAINTS[NUM_SERVOS] = {
-    {-90.0f, +90.0f, 65.0f, 100.0f}, // Joint 1: Base Yaw (PCA Ch 0)
-    {-90.0f, +90.0f, 55.0f, 100.0f}, // Joint 2: Shoulder Pitch (PCA Ch 1 - full range)
-    {-90.0f, +90.0f, 60.0f, 100.0f}, // Joint 3: Elbow Pitch (PCA Ch 2 - full range)
-    {-90.0f, +90.0f, 75.0f, 120.0f}, // Joint 4: Wrist Pitch (PCA Ch 3)
-    {-90.0f, +90.0f, 85.0f, 130.0f}, // Joint 5: Wrist Roll (PCA Ch 4)
-    {0.0f, +90.0f, 28.0f, 100.0f}    // Joint 6: Gripper Jaw (28 deg/s linear glide -> ~3s stroke)
+    {-90.0f, +90.0f, 65.0f * SERVO_SPEED_SCALE, 100.0f}, // Joint 1: Base Yaw (PCA Ch 0 -> 52.0 deg/s)
+    {-90.0f, +90.0f, 55.0f * SERVO_SPEED_SCALE, 100.0f}, // Joint 2: Shoulder Pitch (PCA Ch 1 -> 44.0 deg/s)
+    {-90.0f, +90.0f, 60.0f * SERVO_SPEED_SCALE, 100.0f}, // Joint 3: Elbow Pitch (PCA Ch 2 -> 48.0 deg/s)
+    {-90.0f, +90.0f, 75.0f * SERVO_SPEED_SCALE, 120.0f}, // Joint 4: Wrist Pitch (PCA Ch 3 -> 60.0 deg/s)
+    {-90.0f, +90.0f, 85.0f * SERVO_SPEED_SCALE, 130.0f}, // Joint 5: Wrist Roll (PCA Ch 4 -> 68.0 deg/s)
+    {0.0f, +90.0f, 28.0f * SERVO_SPEED_SCALE, 100.0f}    // Joint 6: Gripper Jaw (22.4 deg/s -> ~4.0s stroke)
 };
 
 struct ServoState {
@@ -123,11 +135,12 @@ uint16_t degToUs(uint8_t idx, float deg) {
   return (uint16_t)constrain((int)us, US_MIN, US_MAX);
 }
 
-// Drive onboard WS2812 RGB LED (GPIO 48) only when color changes
+// Drive onboard WS2812 RGB LED (GPIO 48) only when color changes.
+// GOOUUU V1.5 ESP32-S3-CAM swaps R/G byte order in rgbLedWrite() (arg1=Green, arg2=Red).
 void setRobotRgb(uint8_t r, uint8_t g, uint8_t b) {
   static uint8_t lr = 255, lg = 255, lb = 255;
   if (r != lr || g != lg || b != lb) {
-    rgbLedWrite(PIN_ONBOARD_RGB, r, g, b);
+    rgbLedWrite(PIN_ONBOARD_RGB, g, r, b);
     lr = r;
     lg = g;
     lb = b;
@@ -622,25 +635,40 @@ void setupOTA() {
 // ================= Setup & Main Control Loop =================
 
 void setup() {
+  // Initialize I2C and silence ALL PCA9685 channels IMMEDIATELY on reset BEFORE pwm.begin(),
+  // because PCA9685 keeps stale registers across ESP32 RST and pwm.begin() briefly sets 1000 Hz.
+  Wire.begin(PIN_PCA_SDA, PIN_PCA_SCL, 100000);
+  Wire.setTimeOut(20);
+  Wire.beginTransmission(0x40);
+  pcaDetected = (Wire.endTransmission() == 0);
+  if (pcaDetected) {
+    Wire.beginTransmission(0x40);
+    Wire.write((uint8_t)0xFB); // ALL_LED_ON_H
+    Wire.write((uint8_t)0x00);
+    Wire.endTransmission();
+
+    Wire.beginTransmission(0x40);
+    Wire.write((uint8_t)0xFD); // ALL_LED_OFF_H
+    Wire.write((uint8_t)0x10); // Bit 4 = FULL_OFF across Ch 0..15
+    Wire.endTransmission();
+  }
+
   Serial.begin(115200);
   delay(300);
 
   pinMode(PIN_FAULT_LED, OUTPUT);
   digitalWrite(PIN_FAULT_LED, LOW);
-  setRobotRgb(24, 16, 0); // Amber: booting / joining Wi-Fi
+  setRobotRgb(0, 24, 0); // Blinking/booting green until handheld connects
   pinMode(PIN_ESTOP_SENSE, INPUT_PULLUP);
-
-  // Initialize PCA9685 on Wire (I2C_NUM_0, GPIO1 SDA / GPIO2 SCL)
-  // leaving I2C_NUM_1 free for ESP32 Core 4.0.0 Camera SCCB (sccb-ng)
-  Wire.begin(PIN_PCA_SDA, PIN_PCA_SCL, 100000);
-  Wire.setTimeOut(20);
-  Wire.beginTransmission(0x40);
-  pcaDetected = (Wire.endTransmission() == 0);
 
   if (pcaDetected) {
     pwm.begin();
     pwm.setOscillatorFrequency(27000000);
     pwm.setPWMFreq(50);
+    for (int ch = 0; ch < NUM_SERVOS; ch++) {
+      pwm.setPWM(ch, 0, 4096); // Confirm every servo stays OFF until its sequential turn
+    }
+    delay(150);
     Serial.println("[PCA9685] Found at 0x40 on GPIO1(SDA)/GPIO2(SCL)");
   } else {
     activeFault = FAULT_PCA9685_I2C_ERROR;
@@ -648,28 +676,23 @@ void setup() {
                    "SDA=G1, SCL=G2.");
   }
 
-  // Initialize neutral rest positions
-  servos[0].current_deg = 0.0f;
-  servos[0].target_deg = 0.0f; // Base
-  servos[1].current_deg = 0.0f;
-  servos[1].target_deg = 0.0f; // Shoulder
-  servos[2].current_deg = 0.0f;
-  servos[2].target_deg = 0.0f; // Elbow
-  servos[3].current_deg = 0.0f;
-  servos[3].target_deg = 0.0f; // Wrist Pitch
-  servos[4].current_deg = 0.0f;
-  servos[4].target_deg = 0.0f; // Wrist Roll
-  servos[5].current_deg = 45.0f;
-  servos[5].target_deg = 45.0f; // Gripper half-open
-
+  // Initialize Test 1 default home pose (sequentially one joint after another)
+  Serial.println("[CAL] Starting sequential servo homing to Test 1 C-pose...");
   for (int i = 0; i < NUM_SERVOS; i++) {
+    servos[i].current_deg = HOME_DEG[i];
+    servos[i].target_deg = HOME_DEG[i];
     servos[i].current_vel = 0.0f;
     if (pcaDetected) {
       uint16_t us = degToUs(i, servos[i].current_deg);
+      Serial.printf("[CAL] Homing Ch %d -> %.0f deg (%u us)\n",
+                    i, servos[i].current_deg, us);
       pwm.setPWM(i, 0, usToCounts(us));
-      delay(60); // Stagger initial homing current across joints on 4A PSU
+      // Calibrate one servo at a time (800 ms settle per joint) so reset never moves all servos at once
+      setRobotRgb(0, (i % 2 == 0) ? 24 : 0, 0);
+      delay(800);
     }
   }
+  Serial.println("[CAL] Sequential homing complete. Type 'h' in Serial Monitor for calibration commands.");
 
   // Connect to Shared Hotspot (2.4 GHz band; credentials in secrets.h)
   WiFi.mode(WIFI_STA);
@@ -679,6 +702,8 @@ void setup() {
   Serial.printf("[WIFI] Connecting to '%s'", ROBOT_WIFI_SSID);
   uint32_t wifiT0 = millis();
   while (WiFi.status() != WL_CONNECTED && (millis() - wifiT0 < 15000)) {
+    bool bootBlink = ((millis() % 1000) < 500);
+    setRobotRgb(0, bootBlink ? 24 : 0, 0);
     delay(300);
     Serial.print(".");
   }
@@ -711,6 +736,73 @@ void setup() {
   xTaskCreatePinnedToCore(cameraTask, "CameraTask", 8192, NULL, 1, NULL, 0);
 }
 
+// Sequential runtime calibration helper over Serial Monitor (115200 baud)
+void processCalibrationSerial(bool estopActive) {
+  if (!Serial.available()) return;
+  String line = Serial.readStringUntil('\n');
+  line.trim();
+  if (line.length() == 0) return;
+
+  char cmd = line.charAt(0);
+  if (cmd == 'c' || cmd == 'C') {
+    if (estopActive || !pcaDetected) {
+      Serial.println("[CAL] Cannot calibrate: E-Stop active or PCA9685 missing.");
+      return;
+    }
+    Serial.println("[CAL] Moving sequentially to Test 1 C-pose (retaining Base Ch 0)...");
+    Serial.printf("[CAL] Ch 0 retained at %.0f deg\n", servos[0].current_deg);
+    servos[0].target_deg = servos[0].current_deg;
+    servos[0].current_vel = 0.0f;
+    for (int i = 1; i < NUM_SERVOS; i++) {
+      servos[i].current_deg = HOME_DEG[i];
+      servos[i].target_deg = HOME_DEG[i];
+      servos[i].current_vel = 0.0f;
+      uint16_t us = degToUs(i, servos[i].current_deg);
+      pwm.setPWM(i, 0, usToCounts(us));
+      Serial.printf("[CAL] Ch %d -> %.0f deg (%u us)\n", i, servos[i].current_deg, us);
+      delay(800);
+    }
+    forcePcaRefresh = true;
+    Serial.println("[CAL] Sequential Test 1 C-pose calibration complete!");
+  } else if (cmd == 'z' || cmd == 'Z') {
+    if (estopActive || !pcaDetected) {
+      Serial.println("[CAL] Cannot zero: E-Stop active or PCA9685 missing.");
+      return;
+    }
+    Serial.println("[CAL] Centering all servos sequentially to vertical 1500 us...");
+    for (int i = 0; i < NUM_SERVOS; i++) {
+      servos[i].current_deg = (i == 5) ? 45.0f : 0.0f;
+      servos[i].target_deg = servos[i].current_deg;
+      servos[i].current_vel = 0.0f;
+      uint16_t us = degToUs(i, servos[i].current_deg);
+      pwm.setPWM(i, 0, usToCounts(us));
+      Serial.printf("[CAL] Ch %d -> %.0f deg (%u us)\n", i, servos[i].current_deg, us);
+      delay(800);
+    }
+    forcePcaRefresh = true;
+    Serial.println("[CAL] Sequential vertical center complete!");
+  } else if (cmd == 's' || cmd == 'S') {
+    int ch = 0;
+    float deg = 0.0f;
+    if (sscanf(line.c_str() + 1, "%d %f", &ch, &deg) == 2 && ch >= 0 && ch < NUM_SERVOS) {
+      if (estopActive || !pcaDetected) {
+        Serial.println("[CAL] Blocked: E-Stop active or PCA9685 missing.");
+        return;
+      }
+      if (activeMode == MODE_FAULT) {
+        Serial.println("[CAL] Link lost (watchdog hold active) -> connect handheld or use bench_pca9685 for 's'.");
+        return;
+      }
+      servos[ch].target_deg = constrain(deg, CONSTRAINTS[ch].min_deg, CONSTRAINTS[ch].max_deg);
+      Serial.printf("[CAL] Ch %d target -> %.1f deg\n", ch, servos[ch].target_deg);
+    } else {
+      Serial.println("[ERR] Usage: s <ch 0-5> <deg>");
+    }
+  } else if (cmd == 'h' || cmd == 'H' || cmd == '?') {
+    Serial.println("[CAL] Serial commands: 'c' = Test 1 C-pose (keeps Base) | 'z' = vertical 1500 us | 's <ch> <deg>' = move joint");
+  }
+}
+
 void loop() {
   ArduinoOTA.handle();
   if (otaUpdating) {
@@ -727,6 +819,7 @@ void loop() {
 
   // 1. Soft Enable / E-Stop Slide Switch Check (GPIO14, Active LOW)
   bool estopActive = (digitalRead(PIN_ESTOP_SENSE) == LOW);
+  processCalibrationSerial(estopActive);
   if (estopActive) {
     activeFault = FAULT_HARDWARE_ESTOP;
     activeMode = MODE_FAULT;
@@ -826,18 +919,18 @@ void loop() {
       return (raw > 0) ? mag : -mag;
     };
 
-    // Joy 1 ALWAYS controls Base (Ch0) and Shoulder (Ch1) symmetrically
-    servos[0].target_deg += applyStick(hhPkt.axis[0]) * 45.0f * dt; // J1X -> Ch0 Base
-    servos[1].target_deg += applyStick(hhPkt.axis[1]) * 45.0f * dt; // J1Y -> Ch1 Shoulder
+    // Joy 1 ALWAYS controls Base (Ch0, inverted) and Shoulder (Ch1, normal) at 80% speed
+    servos[0].target_deg += BASE_JOY_DIR * applyStick(hhPkt.axis[0]) * (45.0f * SERVO_SPEED_SCALE) * dt;     // J1X -> Ch0 Base (36.0 deg/s)
+    servos[1].target_deg += SHOULDER_JOY_DIR * applyStick(hhPkt.axis[1]) * (45.0f * SERVO_SPEED_SCALE) * dt; // J1Y -> Ch1 Shoulder (36.0 deg/s)
 
     if (activeMode == MODE_JOINT_A) {
-      // Bank A: Joy 2 controls Elbow (Ch2) + Wrist Pitch (Ch3) symmetrically
-      servos[2].target_deg += applyStick(hhPkt.axis[2]) * 45.0f * dt; // J2X -> Ch2 Elbow
-      servos[3].target_deg += applyStick(hhPkt.axis[3]) * 45.0f * dt; // J2Y -> Ch3 Wrist Pitch
+      // Bank A: Joy 2 controls Elbow (Ch2, normal) + Wrist Pitch (Ch3, normal) at 80% speed
+      servos[2].target_deg += ELBOW_JOY_DIR * applyStick(hhPkt.axis[2]) * (45.0f * SERVO_SPEED_SCALE) * dt; // J2X -> Ch2 Elbow (36.0 deg/s)
+      servos[3].target_deg += applyStick(hhPkt.axis[3]) * (45.0f * SERVO_SPEED_SCALE) * dt;                 // J2Y -> Ch3 Wrist Pitch (36.0 deg/s)
     } else {
-      // Bank B: Joy 2 switches to Wrist Roll (Ch4) + Gripper (Ch5)
-      servos[4].target_deg += applyStick(hhPkt.axis[2]) * 60.0f * dt; // J2X -> Ch4 Wrist Roll
-      servos[5].target_deg += applyStick(hhPkt.axis[3]) * 28.0f * dt; // J2Y -> Ch5 Gripper linear
+      // Bank B: Joy 2 switches to Wrist Roll (Ch4) + Gripper (Ch5) (80% speed)
+      servos[4].target_deg += applyStick(hhPkt.axis[2]) * (60.0f * SERVO_SPEED_SCALE) * dt; // J2X -> Ch4 Wrist Roll (48.0 deg/s)
+      servos[5].target_deg += applyStick(hhPkt.axis[3]) * (28.0f * SERVO_SPEED_SCALE) * dt; // J2Y -> Ch5 Gripper linear (22.4 deg/s)
     }
   } else if (activeMode == MODE_FAULT || estopActive) {
     for (int i = 0; i < NUM_SERVOS; i++) {
@@ -891,17 +984,22 @@ void loop() {
   }
 
   // Onboard WS2812 RGB LED (GPIO 48) Status Indication:
-  //   Red = Fault/E-Stop/LinkLost | Blue Blink = ROS2 | Green = Manual A | Cyan = Manual B (Gripper)
-  if (activeFault != FAULT_NONE || estopActive) {
+  //   Red Steady   = Hardware E-Stop or PCA9685 I2C Fault
+  //   Green Blink  = Not Connected (waiting for Handheld ESP-NOW or UDP watchdog)
+  //   Blue Blink   = Connected + ROS 2 Auto Mode
+  //   Green Steady = Connected + Manual Control (Joint A or Joint B)
+  if (estopActive || activeFault == FAULT_HARDWARE_ESTOP ||
+      activeFault == FAULT_PCA9685_I2C_ERROR) {
     setRobotRgb(36, 0, 0);
     digitalWrite(PIN_FAULT_LED, HIGH);
+  } else if (!handheldAlive || activeFault == FAULT_WATCHDOG_TIMEOUT) {
+    bool blinkOn = (now % 1000 < 500);
+    setRobotRgb(0, blinkOn ? 24 : 0, 0);
+    digitalWrite(PIN_FAULT_LED, blinkOn ? HIGH : LOW);
   } else if (activeMode == MODE_ROS) {
     bool blinkOn = (now % 1000 < 500);
     setRobotRgb(0, 0, blinkOn ? 32 : 0);
     digitalWrite(PIN_FAULT_LED, blinkOn ? HIGH : LOW);
-  } else if (activeMode == MODE_JOINT_B) {
-    setRobotRgb(0, 18, 24);
-    digitalWrite(PIN_FAULT_LED, LOW);
   } else {
     setRobotRgb(0, 24, 0);
     digitalWrite(PIN_FAULT_LED, LOW);
